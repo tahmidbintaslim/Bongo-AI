@@ -1,6 +1,6 @@
 # Architecture
 
-Status: prototype. This page describes the code as it is today. Parts that are planned but not built are listed at the end.
+Status: prototype, not deployed. The live Bongo AI pilot runs inside the [Shikhbo-AI](https://github.com/tahmidbintaslim/Shikhbo-AI) app, not on these services. Of this repo, only the landing page (`apps/web`) is deployed. This page describes the prototype backend as it is today.
 
 ## Overview
 
@@ -10,7 +10,7 @@ Clients (none of them call the API yet)
   apps/mobile    React Native screens, no android/ or ios/ project
   apps/desktop   Electron shell around the web build
 
-API gateway :4000 (optional; proxied POST and PUT hang, see README)
+API gateway :4000 (optional; proxied POST and PUT hang, see Known issues)
   |
   +-- auth-service      :4001   /api/auth       token check for /me, other routes 501
   +-- content-service   :4002   /api/content    in-memory lesson CRUD
@@ -63,7 +63,7 @@ Proxies `/api/auth`, `/api/content`, `/api/ai` and `/api/analytics` to the servi
 ## Authentication model
 
 - Tokens are HS256 JWTs signed with `JWT_SECRET`, with `userId` and `exp` claims. All services that check tokens share the same secret.
-- Nothing issues tokens yet. For local development you sign one with the secret (see the README quick start).
+- Nothing issues tokens yet. For local development you sign one with the secret (see [Running the services locally](#running-the-services-locally)).
 - There is no refresh token, no revocation and no logout on the server.
 
 ## Limits
@@ -84,7 +84,7 @@ Proxies `/api/auth`, `/api/content`, `/api/ai` and `/api/analytics` to the servi
 
 - `docker-compose.yml` defines Postgres 15, Redis 7 and MongoDB 6 with development passwords, plus the five services. The services require `JWT_SECRET` and pass `CORS_ORIGINS`. The service images do not build today.
 - `infrastructure/terraform` defines a VPC, subnets, RDS Postgres, ElastiCache Redis and an S3 bucket in `ap-south-1` (Mumbai, India). It defines no compute for the services.
-- `.github/workflows/ci-cd.yml` installs with the frozen lockfile, lints, builds the packages, the five services and the web and desktop shells, and runs the tests on Node 22.
+- `.github/workflows/ci-cd.yml` installs with the frozen lockfile, lints, builds the packages, the five services and the web and desktop shells, and runs the tests on Node 22. The root `yarn build` fails because `apps/mobile` has no `build` script, so CI builds each workspace explicitly.
 
 ## Not built yet
 
@@ -94,3 +94,50 @@ Proxies `/api/auth`, `/api/content`, `/api/ai` and `/api/analytics` to the servi
 - A chat UI in the web app that calls the API.
 - Working Docker images, and a gateway that forwards request bodies.
 - Mobile and desktop apps that run.
+
+## Running the services locally
+
+Install from the repo root with `yarn install --frozen-lockfile`. Each service loads `.env` from its own folder, so exporting the variables in your shell is the simplest way to give every service the same values. See [`.env.example`](../.env.example).
+
+```bash
+export JWT_SECRET="$(openssl rand -hex 32)"   # required, at least 32 characters
+export CORS_ORIGINS="http://localhost:3000"   # exact browser origins, comma-separated
+export OPENAI_API_KEY="sk-..."                # or: export AI_PROVIDER=cohere COHERE_API_KEY=...
+
+yarn backend:ai          # http://localhost:4003
+yarn backend:content     # http://localhost:4002
+yarn backend:analytics   # http://localhost:4004
+yarn backend:auth        # http://localhost:4001
+```
+
+A service refuses to start if `JWT_SECRET` is missing or too short, or if `CORS_ORIGINS` is malformed. There is no login, so mint a token with the same secret and call a service directly:
+
+```bash
+TOKEN=$(node -e "console.log(require('jsonwebtoken').sign({ userId: 'local-dev', role: 'student' }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' }))")
+curl -s -X POST http://localhost:4003/api/ai/query \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"query": "সালোকসংশ্লেষণ কী?", "language": "bn"}'
+```
+
+Without a provider key, `/query` and `/embed` return `500`. Anyone who knows `JWT_SECRET` can mint tokens, so do not expose these services to the internet.
+
+### Configuration
+
+| Variable | Used by | Default | Notes |
+| --- | --- | --- | --- |
+| `JWT_SECRET` | auth, content, ai, analytics | none | Required, at least 32 characters. HS256; tokens must carry `userId` and `exp`. |
+| `CORS_ORIGINS` | all five services | empty | Empty blocks every cross-origin request. Wildcards and trailing slashes are rejected. |
+| `AI_PROVIDER` | ai | `openai` | `openai` or `cohere`. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | ai | `gpt-3.5-turbo` | |
+| `COHERE_API_KEY` | ai | none | |
+| `AI_RATE_LIMIT_MAX_REQUESTS`, `AI_RATE_LIMIT_WINDOW_MS` | ai | 20 per 900000 ms | Per user. |
+| `AI_MAX_BODY_BYTES` | ai | 16384 | Larger bodies get `413`. |
+| `RATE_LIMIT_MAX_REQUESTS`, `RATE_LIMIT_WINDOW_MS` | auth, content, analytics | 100 per 900000 ms | Per IP. |
+| `PORT` | each service | 4000 to 4004 | Set per service. |
+
+## Known issues
+
+- The gateway parses JSON before proxying, which consumes the body, so POST and PUT through port 4000 hang. Call the services on their own ports.
+- The Docker images do not build: the content and analytics Dockerfiles copy files from outside their build context, and the ai, auth and gateway Dockerfiles run `npm install`, which cannot fetch the unpublished `@bongo-ai/shared`. The Dockerfiles have no non-root `USER`.
+- The AI service uses older models and APIs (`gpt-3.5-turbo`, `text-embedding-ada-002`, Cohere `generate`).
+- Rate-limit counters live in memory, so they reset on restart and are not shared between instances.

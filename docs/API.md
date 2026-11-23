@@ -1,6 +1,6 @@
 # API
 
-Status: prototype. Call each service on its own port. The gateway on port 4000 proxies GET requests, but proxied POST and PUT requests hang (see the README).
+Status: prototype, not deployed; the live pilot does not use these services (see the [README](../README.md)). Call each service on its own port. The gateway on port 4000 proxies GET requests, but proxied POST and PUT requests hang (see [Known issues](ARCHITECTURE.md#known-issues)).
 
 | Service | Base URL |
 | --- | --- |
@@ -19,7 +19,7 @@ Every route below needs an access token, except register, login, refresh and log
 Authorization: Bearer <access_token>
 ```
 
-The token is an HS256 JWT signed with `JWT_SECRET` that carries `userId` and `exp`. Nothing issues tokens yet; see the README quick start for signing one locally. A missing or invalid token gets:
+The token is an HS256 JWT signed with `JWT_SECRET` that carries `userId` and `exp`. Nothing issues tokens yet; see [Running the services locally](ARCHITECTURE.md#running-the-services-locally) for signing one. A missing or invalid token gets:
 
 ```json
 { "success": false, "error": "Authentication required" }
