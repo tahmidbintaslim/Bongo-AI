@@ -44,5 +44,10 @@ jobs:
             yarn workspace "@bongo-ai/$workspace" build
           done
 
+      # The web app is compiled by Babel, which strips types without checking
+      # them, so check them here. Runs after Build, which emits the i18n dist.
+      - name: Typecheck web
+        run: yarn workspace @bongo-ai/web typecheck
+
       - name: Test
         run: yarn test
