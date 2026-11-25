@@ -27,7 +27,11 @@ jobs:
   codeql-analysis:
     name: CodeQL Analysis
     runs-on: ubuntu-latest
+    # A private repository needs contents: read to check out, and the CodeQL
+    # actions need actions: read to look up the workflow run.
     permissions:
+      actions: read
+      contents: read
       security-events: write
     
     steps:
@@ -46,6 +50,7 @@ jobs:
     name: Container Security Scan
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       security-events: write
     
