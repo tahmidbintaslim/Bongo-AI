@@ -1025,6 +1025,17 @@ details p {
   font-size: 0.95rem;
 }
 
+.pilot-form .group {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.pilot-form .hint {
+  font-size: 0.85rem;
+  color: #333;
+}
+
 .pilot-form input {
   font: inherit;
   font-weight: 400;
@@ -1072,4 +1083,13 @@ details p {
   border-radius: 0.75rem;
   background: #fff;
   font-weight: 600;
+}
+
+.form-done:focus {
+  outline: none;
+}
+
+.form-done:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
 }
