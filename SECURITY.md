@@ -1,6 +1,6 @@
 # Security
 
-Bongo AI is a prototype. It is not ready for production or for real student data. This page lists what the code does today and what it does not do.
+This page covers the code in this repository: the deployed landing page (`apps/web`) and the prototype backend services, which are not deployed and are not ready for real student data. The live pilot runs in the [Shikhbo-AI](https://github.com/tahmidbintaslim/Shikhbo-AI) repository; report problems with it there. The landing page's pilot form sends name, centre, phone and city to the Shikhbo pilot API.
 
 ## Reporting a vulnerability
 
@@ -31,7 +31,7 @@ Please do not open a public issue. Report it privately through GitHub's private 
 - **Privacy in logs.** The AI service logs the user id and the first 50 characters of every query.
 - **Prompt injection.** User input goes into the model prompt as is. There is no filtering.
 - **Dependency advisories.** `yarn audit` still reports many high and critical advisories, mostly in the React Native, Electron and webpack toolchains. In the backend path the open ones are `tar` (used when `bcrypt` builds at install time), `fast-xml-parser` (in the AWS SDK that `cohere-ai` bundles) and `path-to-regexp`. Clearing them needs major upgrades.
-- **Security scanning.** `.github/workflows/security.yml` (CodeQL, Trivy, `yarn audit`) is not running and uses outdated action versions.
+- **Security scanning.** `.github/workflows/security.yml` (CodeQL, Trivy, `yarn audit`) last ran in February 2026, when it failed, and has not run since.
 
 ## Before any shared deployment
 
