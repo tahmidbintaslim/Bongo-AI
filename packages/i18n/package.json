@@ -11,7 +11,7 @@
     "lint": "eslint src --ext .ts,.tsx"
   },
   "dependencies": {
-    "i18next": "^23.5.0",
+    "i18next": "^26.3.4",
     "react-i18next": "^13.2.0"
   },
   "devDependencies": {
