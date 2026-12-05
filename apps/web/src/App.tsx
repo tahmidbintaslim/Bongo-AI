@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import '@bongo-ai/i18n';
 
@@ -42,16 +42,37 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-type FormState = 'idle' | 'sending' | 'done' | 'error';
+const prefersDark = () =>
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+// 'rejected': the server refused the details (4xx). 'failed': the network or
+// the server failed, so the details are probably fine and a retry may work.
+type FormState = 'idle' | 'sending' | 'done' | 'rejected' | 'failed';
+
+// Bangla keyboards type Bengali digits (০-৯), so the field accepts both.
+export const PHONE_PATTERN = '\\+?[0-9০-৯ \\-]{7,20}';
+
+/** Turns Bengali digits into ASCII ones so the server sees one format. */
+export const toAsciiDigits = (value: string) =>
+  value.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
 
 /** Name, centre, phone and city go to the pilot team; nothing else is collected. */
 export function PilotForm() {
   const { t } = useTranslation();
   const [state, setState] = useState<FormState>('idle');
+  const doneRef = useRef<HTMLParagraphElement>(null);
+
+  // The form is replaced by the thank-you note, so move focus there instead
+  // of leaving keyboard and screen-reader users on a removed button.
+  useEffect(() => {
+    if (state === 'done') doneRef.current?.focus();
+  }, [state]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    data.phone = toAsciiDigits(data.phone ?? '');
     setState('sending');
     try {
       const res = await fetch(PILOT_API, {
@@ -59,36 +80,58 @@ export function PilotForm() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(data),
       });
-      setState(res.ok ? 'done' : 'error');
+      if (res.ok) setState('done');
+      else setState(res.status >= 400 && res.status < 500 ? 'rejected' : 'failed');
     } catch {
-      setState('error');
+      setState('failed');
     }
   }
 
   if (state === 'done') {
     return (
-      <p className="form-done" role="status">
+      <p className="form-done" role="status" tabIndex={-1} ref={doneRef}>
         {t('landing.pilotForm.done')}
       </p>
     );
   }
-  const field = (name: string, props: Record<string, unknown> = {}) => (
-    <label>
-      <span>{t(`landing.pilotForm.${name}`)}</span>
-      <input name={name} required maxLength={80} {...props} />
-    </label>
+  // The hint sits outside the label so it is announced as a description,
+  // not as part of the field's name.
+  const field = (name: string, props: Record<string, unknown> = {}, hint?: string) => (
+    <div className="group">
+      <label>
+        <span>{t(`landing.pilotForm.${name}`)}</span>
+        <input
+          name={name}
+          required
+          maxLength={80}
+          aria-describedby={hint ? `${name}-hint` : undefined}
+          {...props}
+        />
+      </label>
+      {hint && (
+        <small className="hint" id={`${name}-hint`}>
+          {hint}
+        </small>
+      )}
+    </div>
   );
   return (
     <form className="pilot-form" onSubmit={submit}>
       {field('name', { autoComplete: 'name' })}
       {field('centre', { maxLength: 120, autoComplete: 'organization' })}
-      {field('phone', {
-        type: 'tel',
-        inputMode: 'tel',
-        autoComplete: 'tel',
-        pattern: '\\+?[0-9 \\-]{7,20}',
-        maxLength: 20,
-      })}
+      {field(
+        'phone',
+        {
+          type: 'tel',
+          inputMode: 'tel',
+          autoComplete: 'tel',
+          pattern: PHONE_PATTERN,
+          maxLength: 20,
+          // Browsers append the title to their own "match the format" message.
+          title: t('landing.pilotForm.phoneHint'),
+        },
+        t('landing.pilotForm.phoneHint'),
+      )}
       {field('city', { required: false, autoComplete: 'address-level2' })}
       {/* Hidden from people; a bot that fills it is rejected by the server. */}
       <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
@@ -96,9 +139,9 @@ export function PilotForm() {
         {t(state === 'sending' ? 'landing.pilotForm.sending' : 'landing.requestPilot')}
         <Icon d={ARROW} size={18} />
       </button>
-      {state === 'error' && (
+      {(state === 'rejected' || state === 'failed') && (
         <p className="form-error" role="alert">
-          {t('landing.pilotForm.error')}
+          {t(state === 'rejected' ? 'landing.pilotForm.error' : 'landing.pilotForm.failed')}
         </p>
       )}
       <p className="note">{t('landing.pilotForm.privacy')}</p>
@@ -111,7 +154,8 @@ const App = () => {
   const list = <T,>(key: string) => t(key, { returnObjects: true }) as T[];
   const other = i18n.language === 'bn-BD' ? 'en-US' : 'bn-BD';
 
-  const [dark, setDark] = useState(false);
+  // Start in the visitor's system theme; the button still switches it.
+  const [dark, setDark] = useState(prefersDark);
   const [subject, setSubject] = useState(0);
   // With reduced motion the heading starts paused on the first subject.
   const [paused, setPaused] = useState(prefersReducedMotion);
