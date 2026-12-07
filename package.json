@@ -1,7 +1,7 @@
 {
   "name": "bongo-ai",
   "version": "1.0.0",
-  "description": "Bengali Study Assistant for Bangladesh",
+  "description": "Bangla AI tutor for coaching centres in Bangladesh: landing page and prototype services",
   "private": true,
   "workspaces": [
     "packages/*",
