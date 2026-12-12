@@ -129,6 +129,7 @@ Without a provider key, `/query` and `/embed` return `500`. Anyone who knows `JW
 | `CORS_ORIGINS` | all five services | empty | Empty blocks every cross-origin request. Wildcards and trailing slashes are rejected. |
 | `AI_PROVIDER` | ai | `openai` | `openai` or `cohere`. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | ai | `gpt-3.5-turbo` | |
+| `CF_AIG_BASE`, `CF_AIG_TOKEN` | ai | unset | Optional. Both set: OpenAI calls go through Cloudflare AI Gateway. |
 | `COHERE_API_KEY` | ai | none | |
 | `AI_RATE_LIMIT_MAX_REQUESTS`, `AI_RATE_LIMIT_WINDOW_MS` | ai | 20 per 900000 ms | Per user. |
 | `AI_MAX_BODY_BYTES` | ai | 16384 | Larger bodies get `413`. |

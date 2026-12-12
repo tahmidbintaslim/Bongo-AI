@@ -2,6 +2,18 @@ import OpenAI from 'openai';
 import { CohereClient } from 'cohere-ai';
 import { createLogger } from '../utils/logger';
 
+// Cloudflare AI Gateway (opt-in): with CF_AIG_BASE (https://gateway.ai.cloudflare.com/v1/<account>/<gateway>)
+// and CF_AIG_TOKEN both set, OpenAI calls go through the gateway for logs, caching and rate limits.
+// The OpenAI key stays this service's own. Unset: no options, calls go straight to OpenAI.
+export function openAIGatewayOptions(
+  env: NodeJS.ProcessEnv = process.env,
+): { baseURL?: string; defaultHeaders?: Record<string, string> } {
+  const base = (env.CF_AIG_BASE ?? '').trim().replace(/\/+$/, '');
+  const token = (env.CF_AIG_TOKEN ?? '').trim();
+  if (!base.startsWith('https://') || !token) return {};
+  return { baseURL: `${base}/openai`, defaultHeaders: { 'cf-aig-authorization': `Bearer ${token}` } };
+}
+
 const logger = createLogger('rag-service');
 
 interface Document {
@@ -27,6 +39,7 @@ export class RAGService {
     if (process.env.OPENAI_API_KEY) {
       this.openai = new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,
+        ...openAIGatewayOptions(),
       });
     }
 
