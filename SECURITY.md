@@ -31,7 +31,7 @@ Please do not open a public issue. Report it privately through GitHub's private 
 - **Privacy in logs.** The AI service logs the user id and the first 50 characters of every query.
 - **Prompt injection.** User input goes into the model prompt as is. There is no filtering.
 - **Dependency advisories.** `yarn audit` still reports many high and critical advisories, mostly in the React Native, Electron and webpack toolchains. In the backend path the open ones are `tar` (used when `bcrypt` builds at install time), `fast-xml-parser` (in the AWS SDK that `cohere-ai` bundles) and `path-to-regexp`. Clearing them needs major upgrades.
-- **Security scanning.** `.github/workflows/security.yml` (CodeQL, Trivy, `yarn audit`) last ran in February 2026, when it failed, and has not run since.
+- **Security scanning.** `.github/workflows/security.yml` (CodeQL, Trivy, `yarn audit`) runs on every pull request, on `main` and weekly. The Trivy check fails a pull request that brings in a package with a known high or critical advisory.
 
 ## Before any shared deployment
 
